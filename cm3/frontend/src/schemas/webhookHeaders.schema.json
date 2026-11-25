@@ -1,0 +1,533 @@
+{
+  "title": "Webhook HTTP Headers & Control Directives",
+  "description": "Configure static HTTP headers, @template headers, and :control directives (such as :sign).",
+  "type": "object",
+  "properties": {
+    ":redactFields": {
+      "type": "object",
+      "title": ":redactFields (Field Redaction)",
+      "description": "Remove or mask sensitive fields from the JSON body before sending. Fields use dot-notation paths and support '*' as a wildcard for all array items.",
+      "additionalProperties": false,
+      "options": {
+        "collapsed": true
+      },
+      "properties": {
+        "Fields": {
+          "type": "array",
+          "title": "Fields to Redact",
+          "description": "Dot-notation paths of fields to remove from the body. Supports '*' as a wildcard for all items in an array (e.g., 'items[*].secret').",
+          "minItems": 1,
+          "uniqueItems": true,
+          "format": "table",
+          "items": {
+            "type": "string",
+            "title": "Field Path",
+            "minLength": 1,
+            "examples": ["password", "user.ssn", "items[*].secret", "creditCard"],
+            "options": {
+              "inputAttributes": {
+                "placeholder": "field.path or items[*].sensitive"
+              }
+            }
+          }
+        }
+      }
+    },
+    ":wrapPayload": {
+      "type": "object",
+      "title": ":wrapPayload (Envelope Wrapping)",
+      "description": "Wrap the current body inside an outer JSON envelope object.",
+      "additionalProperties": false,
+      "options": {
+        "collapsed": true
+      },
+      "properties": {
+        "Wrapper": {
+          "type": "object",
+          "title": "Custom Envelope",
+          "description": "Outer envelope object. Use '[[body]]' as a literal value to place the current payload there. Keys without the placeholder are sent as-is.",
+          "additionalProperties": {
+            "type": "string",
+            "title": "Envelope Property",
+            "examples": ["[[body]]", "webhook.v1", "order-updated"]
+          },
+          "options": {
+            "inputAttributes": {
+              "placeholder": "Use '[[body]]' as the payload placeholder"
+            }
+          }
+        },
+        "DataKey": {
+          "type": "string",
+          "title": "Data Envelope Key",
+          "description": "Key under which the payload is placed in the envelope (used with Extra).",
+          "default": "data",
+          "minLength": 1,
+          "options": {
+            "inputAttributes": {
+              "placeholder": "data"
+            }
+          }
+        },
+        "Extra": {
+          "type": "object",
+          "title": "Extra Envelope Properties",
+          "description": "Additional key-value pairs merged into the envelope alongside the payload (stored under DataKey).",
+          "additionalProperties": true
+        }
+      },
+      "if": {
+        "properties": { "Wrapper": { "type": "object" } }
+      },
+      "then": {
+        "required": ["Wrapper"]
+      }
+    },
+    ":formUrlEncoded": {
+      "type": ["boolean", "object"],
+      "title": ":formUrlEncoded (Form-URL-Encoded Body)",
+      "description": "Convert JSON body to application/x-www-form-urlencoded format.",
+      "options": {
+        "collapsed": true
+      },
+      "properties": {
+        "NumericPrefix": {
+          "type": "string",
+          "title": "Numeric Prefix",
+          "description": "Prefix for numeric indices in http_build_query() (e.g., '0_' produces key[0_0]=val).",
+          "default": "",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "e.g. 0_ (empty: key[0]=val)"
+            }
+          }
+        },
+        "EncodingType": {
+          "type": "string",
+          "title": "Encoding Type",
+          "description": "Query encoding style used by http_build_query().",
+          "enum": ["PHP", "RFC1738", "RFC3986"],
+          "default": "PHP",
+          "options": {
+            "enum_titles": [
+              "PHP (Default, legacy encoding)",
+              "RFC 1738 (Space encoding: +)",
+              "RFC 3986 (URI-safe: %20, no space)"
+            ]
+          }
+        }
+      }
+    },
+    ":dynamicUrl": {
+      "type": ["boolean", "object"],
+      "title": ":dynamicUrl (URL Template Resolution)",
+      "description": "Resolve [[variable]] placeholders inside the target URL using dot-notation path lookup against the payload.",
+      "options": {
+        "collapsed": true
+      },
+      "properties": {
+        "UrlEncodeValues": {
+          "type": "boolean",
+          "title": "URL-Encode Substituted Values",
+          "description": "Whether to URL-encode resolved values before substitution. Prevents path segments from breaking URL structure.",
+          "default": true
+        }
+      }
+    },
+    ":fireCondition": {
+      "type": ["boolean", "object"],
+      "title": ":fireCondition (Conditional Delivery)",
+      "description": "Conditionally skip webhook delivery when one or more field conditions are not satisfied. Supports single-rule shorthand, multi-rule groups with Match/all, and recursive nested groups.",
+      "additionalProperties": false,
+      "options": {
+        "collapsed": true
+      },
+      "properties": {
+        "Match": {
+          "type": "string",
+          "title": "Rule Match Mode",
+          "description": "How rules in this group are evaluated: 'all' requires every rule to pass, 'any' requires at least one.",
+          "enum": ["all", "any"],
+          "default": "all"
+        },
+        "Rules": {
+          "type": "array",
+          "title": "Conditions",
+          "description": "List of condition rules. Each rule can be a single-field check or a nested group.",
+          "minItems": 1,
+          "format": "table",
+          "items": {
+            "type": "object",
+            "title": "Condition Rule",
+            "additionalProperties": false,
+            "properties": {
+              "Field": {
+                "type": "string",
+                "title": "Field Path",
+                "description": "Dot-notation path to the field in the payload. Supports '*' as a wildcard for array segments (e.g. 'items[*].status').",
+                "minLength": 1,
+                "options": {
+                  "inputAttributes": {
+                    "placeholder": "field.path or items[*].status"
+                  }
+                }
+              },
+              "Operator": {
+                "type": "string",
+                "title": "Operator",
+                "description": "Comparison operator. Named forms (e.g. 'equals') and symbolic forms (e.g. '==', '!=') are both accepted.",
+                "enum": ["equals", "==", "not_equals", "!=", "<>", "in", "not_in", "contains", "not_contains", "contains_ci", "not_contains_ci", "starts_with", "ends_with", "regex", "gt", "gte", ">", ">=", "lt", "lte", "<", "<=", "exists", "not_exists"],
+                "options": {
+                  "inputAttributes": {
+                    "placeholder": "equals, in, contains, regex, gt, exists, ..."
+                  }
+                }
+              },
+              "Value": {
+                "title": "Expected Value",
+                "description": "Value to compare against. For 'in' / 'not_in', this should be an array.",
+                "oneOf": [
+                  { "type": "string", "title": "String" },
+                  { "type": "number", "title": "Number" },
+                  { "type": "boolean", "title": "Boolean" },
+                  { "type": "array", "title": "Array (for in / not_in)", "items": { "type": "string" } }
+                ]
+              }
+            },
+            "required": ["Field", "Operator"],
+            "if": {
+              "properties": { "Field": { "type": "string" } }
+            },
+            "then": {
+              "required": ["Operator"]
+            }
+          }
+        }
+      }
+    },
+    ":idempotencyKey": {
+      "type": ["boolean", "object"],
+      "title": ":idempotencyKey (Idempotency Header)",
+      "description": "Attach a deterministic idempotency header so webhook retries send the same key while distinct events get unique keys.",
+      "additionalProperties": false,
+      "options": {
+        "collapsed": true
+      },
+      "properties": {
+        "HeaderName": {
+          "type": "string",
+          "title": "Idempotency Header Name",
+          "description": "HTTP header name for the idempotency key.",
+          "default": "Idempotency-Key",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9-]+$",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "Idempotency-Key"
+            }
+          }
+        },
+        "Prefix": {
+          "type": "string",
+          "title": "Key Prefix",
+          "description": "Literal prefix prepended to the idempotency value (SHA-256 digest of instanceId:logId).",
+          "default": "cm3_wh_",
+          "examples": ["cm3_wh_", "wh_idem_"],
+          "options": {
+            "inputAttributes": {
+              "placeholder": "cm3_wh_"
+            }
+          }
+        }
+      }
+    },
+    ":basicAuth": {
+      "type": "object",
+      "title": ":basicAuth (Basic Authentication)",
+      "description": "Set the Authorization header to Basic authentication.",
+      "additionalProperties": false,
+      "options": {
+        "collapsed": true
+      },
+      "required": ["Username", "Password"],
+      "properties": {
+        "Username": {
+          "type": "string",
+          "title": "Username",
+          "description": "Username for Basic authentication.",
+          "minLength": 1,
+          "options": {
+            "inputAttributes": {
+              "placeholder": "username"
+            }
+          }
+        },
+        "Password": {
+          "type": "string",
+          "title": "Password",
+          "description": "Password for Basic authentication.",
+          "minLength": 0,
+          "format": "password",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "password",
+              "autocomplete": "new-password"
+            }
+          }
+        }
+      }
+    },
+    ":contentHash": {
+      "type": "object",
+      "title": ":contentHash (Content Digest Header)",
+      "description": "Add a content-digest header (SHA-256 by default) to the request so the body can be verified at the receiver.",
+      "additionalProperties": false,
+      "options": {
+        "collapsed": true
+      },
+      "properties": {
+        "Algorithm": {
+          "type": "string",
+          "title": "Hash Algorithm",
+          "description": "Hash algorithm for the content digest.",
+          "enum": ["sha256", "sha512", "sha1", "md5"],
+          "default": "sha256",
+          "options": {
+            "enum_titles": [
+              "SHA-256 (Recommended)",
+              "SHA-512 (High-Strength)",
+              "SHA-1 (Legacy, not recommended)",
+              "MD5 (Deprecated, not recommended)"
+            ]
+          }
+        },
+        "HeaderName": {
+          "type": "string",
+          "title": "Digest Header Name",
+          "description": "HTTP header name that carries the content digest.",
+          "default": "Content-Digest",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9-]+$",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "Content-Digest"
+            }
+          }
+        },
+        "Format": {
+          "type": "string",
+          "title": "Digest Format",
+          "description": "Output format for the digest value.",
+          "enum": ["rfc9530", "hex", "base64"],
+          "default": "rfc9530",
+          "options": {
+            "enum_titles": [
+              "RFC 9530 (sha-256=<base64>:)",
+              "Hexadecimal",
+              "Base64"
+            ]
+          }
+        }
+      }
+    },
+    ":sign": {
+      "type": "object",
+      "title": ":sign (Webhook Signing Configuration)",
+      "description": "Cryptographic signature settings for outgoing webhook requests.",
+      "required": ["HashAlgorithm", "Secret"],
+      "additionalProperties": false,
+      "options": {
+        "collapsed": true
+      },
+      "properties": {
+        "HashAlgorithm": {
+          "type": "string",
+          "title": "Hash / Signing Algorithm",
+          "description": "The cryptographic algorithm used to sign the webhook payload.",
+          "enum": [
+            "HMAC-SHA256",
+            "HMAC-SHA512",
+            "Ed25519",
+            "RSA-PSS-SHA256",
+            "RSA-SHA256"
+          ],
+          "default": "HMAC-SHA256",
+          "options": {
+            "enum_titles": [
+              "HMAC-SHA256 (Recommended Standard)",
+              "HMAC-SHA512 (High-Strength Symmetric)",
+              "Ed25519 (Modern Asymmetric Public-Key)",
+              "RSA-PSS-SHA256 (Asymmetric PKI)",
+              "RSA-SHA256 (Legacy Asymmetric PKI)"
+            ]
+          }
+        },
+        "Secret": {
+          "type": "string",
+          "title": "Signing Secret or Private Key",
+          "description": "Shared secret key for HMAC, or PEM-encoded private key for Ed25519/RSA.",
+          "minLength": 1,
+          "format": "textarea",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "whsec_... or -----BEGIN PRIVATE KEY-----",
+              "rows": 3,
+              "style": "font-family: monospace;"
+            }
+          }
+        },
+        "SecretDecodeAs": {
+          "type": "string",
+          "title": "Secret / Key Encoding",
+          "description": "How :Secret should be decoded into raw bytes before signing.",
+          "enum": ["utf8", "base64", "hex", "pem"],
+          "default": "utf8",
+          "options": {
+            "enum_titles": [
+              "UTF-8 Plain Text (Default for HMAC)",
+              "Base64 (Auto-strips 'whsec_' prefix)",
+              "Hexadecimal",
+              "PEM Private Key (Default for Ed25519 / RSA)"
+            ]
+          }
+        },
+        "Components": {
+          "type": "array",
+          "title": "Signed Payload Components",
+          "description": "Ordered list of elements concatenated to form the signed string. Accepts 'body', 'timestamp', 'id', or any outgoing HTTP header name.",
+          "default": ["body"],
+          "minItems": 1,
+          "uniqueItems": true,
+          "format": "table",
+          "items": {
+            "type": "string",
+            "title": "Component",
+            "minLength": 1,
+            "examples": ["body", "timestamp", "id", "X-Custom-Header"],
+            "options": {
+              "inputAttributes": {
+                "placeholder": "body, timestamp, id, or Header-Name"
+              }
+            }
+          }
+        },
+        "ComponentSeparator": {
+          "type": "string",
+          "title": "Component Separator",
+          "description": "Delimiter inserted between signed components (e.g., '.' produces timestamp.body). Defaults to empty string.",
+          "default": "",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "e.g. . or : (default: empty)"
+            }
+          }
+        },
+        "Encoding": {
+          "type": "string",
+          "title": "Signature Output Encoding",
+          "description": "Format used to encode the resulting signature bytes into the HTTP header.",
+          "enum": ["base64", "base64url", "hex", "hexcap"],
+          "default": "base64",
+          "options": {
+            "enum_titles": [
+              "Base64 (Standard)",
+              "Base64URL (URL-Safe, no padding)",
+              "Hexadecimal (Lowercase)",
+              "Hexadecimal (Uppercase)"
+            ]
+          }
+        },
+        "HeaderName": {
+          "type": "string",
+          "title": "Signature Header Name",
+          "description": "HTTP header name that carries the generated signature.",
+          "default": "X-Webhook-Signature",
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9-]+$",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "X-Webhook-Signature"
+            }
+          }
+        },
+        "HeaderPrefix": {
+          "type": "string",
+          "title": "Signature Header Prefix",
+          "description": "Optional literal prefix prepended to the signature value (e.g., 'sha256=' or 'v1,').",
+          "default": "",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "e.g. sha256= or v1="
+            }
+          }
+        },
+        "TimestampFormat": {
+          "type": "string",
+          "title": "Timestamp Format",
+          "description": "Format used when 'timestamp' is in :Components. Accepts 'unix', 'unix_milliseconds', 'iso8601', or any valid PHP date() string.",
+          "default": "unix",
+          "examples": ["unix", "unix_milliseconds", "iso8601", "Y-m-d\\TH:i:sP"],
+          "options": {
+            "inputAttributes": {
+              "placeholder": "unix, unix_milliseconds, iso8601, or PHP date format"
+            }
+          }
+        },
+        "TimestampHeaderName": {
+          "type": "string",
+          "title": "Timestamp Header Name",
+          "description": "HTTP header name used to send the timestamp. Defaults to 'X-Webhook-Timestamp' if 'timestamp' is in :Components.",
+          "pattern": "^$|^[A-Za-z0-9-]+$",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "X-Webhook-Timestamp"
+            }
+          }
+        },
+        "IDFormat": {
+          "type": "string",
+          "title": "Request ID Format",
+          "description": "Format used when 'id' is in :Components.",
+          "enum": ["uuid"],
+          "default": "uuid",
+          "options": {
+            "enum_titles": ["Deterministic UUIDv5 (Webhook Instance + Request ID)"]
+          }
+        },
+        "IDHeaderName": {
+          "type": "string",
+          "title": "Request ID Header Name",
+          "description": "HTTP header name used to send the request ID. Defaults to 'X-Webhook-Id' if 'id' is in :Components.",
+          "pattern": "^$|^[A-Za-z0-9-]+$",
+          "options": {
+            "inputAttributes": {
+              "placeholder": "X-Webhook-Id"
+            }
+          }
+        }
+      }
+    }
+  },
+  "patternProperties": {
+    "^@[A-Za-z0-9-]+$": {
+      "type": "string",
+      "title": "Template-Substituted HTTP Header",
+      "description": "Header key starting with '@' will have template variables evaluated before sending (the leading '@' is stripped from the final HTTP header).",
+      "options": {
+        "inputAttributes": {
+          "placeholder": "e.g. User=[[display_name]]"
+        }
+      }
+    },
+    "^[A-Za-z0-9-]+$": {
+      "type": "string",
+      "title": "Static HTTP Header",
+      "description": "Standard HTTP header sent as-is."
+    },
+    "^:": {
+      "title": "Control Directive",
+      "description": "Reserved control block (keys starting with ':')."
+    }
+  },
+  "additionalProperties": false
+}

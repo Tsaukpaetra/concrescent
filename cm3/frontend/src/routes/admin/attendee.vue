@@ -227,11 +227,11 @@
             </v-card>
         </v-dialog>
     </v-tab-item>
-    <v-tab-item value="Notifications">
+    <v-tab-item value="Mail">
 
         <simpleList apiPath="Mail/Template/A"
                     :isEditingItem="eEdit"
-                    :headerKey="{text:'Name',align:'start',value:'name'}"                    
+                    :headerKey="{text:'Name',align:'start',value:'name'}"
                     internalKey="name"
                     :AddHeaders="eAddHeaders"
                     :actions="eActions"
@@ -346,6 +346,10 @@
 
 
     </v-tab-item>
+    <v-tab-item value="Webhooks">
+        <webhook-template-list :contextCode="'A'" />
+    </v-tab-item>
+
     <v-dialog v-model="loading"
               width="200"
               height="200"
@@ -388,6 +392,7 @@ import formQuestionEditList from '@/components/formQuestionEditList.vue';
 import editBadgeAdmin from '@/components/editBadgeAdmin.vue';
 import cellToggle from '@/components/datagridcell/toggleValue.vue';
 import EmailTemplateEditor from '../../components/EmailTemplateEditor.vue';
+import webhookTemplateList from '@/components/webhook/WebhookTemplateList.vue';
 
 export default {
     components: {
@@ -400,7 +405,8 @@ export default {
         formQuestionEditList,
         editBadgeAdmin,
         cellToggle,
-        EmailTemplateEditor
+        EmailTemplateEditor,
+        webhookTemplateList
     },
     mixins: [subTabEditorByQueryIdMixin],
     props: [
@@ -454,15 +460,20 @@ export default {
                 }
             },
             {
-                key: 'Notifications',
-                text: 'Notifications',
-                title: 'Notifications',
+                key: 'Mail',
+                text: 'Mail',
+                title: 'Mail',
                 editor: {
                     editObject: 'eSelected',
                     editKey: 'name',
                     editFunction: 'editEmailTemplate',
                     dialogToggle: 'eEdit'
                 }
+            },
+            {
+                key: 'Webhooks',
+                text: 'Webhooks',
+                title: 'Webhook Templates'
             }
         ],
         listRemoveHeaders: [
@@ -667,7 +678,14 @@ export default {
     },
     methods: {
         checkPermission() {
-            console.log('Hey! Listen!');
+            // Only select context if we already have an event ID.
+            // During page load, App.vue's created() hook loads event info
+            // before this component mounts, but on a refresh there can be
+            // a narrow timing gap where getEventInfo hasn't resolved yet.
+            if (this.$store.state.products.selectedEventId == null) {
+                console.log('checkPermission: skipping, event not loaded yet');
+                return;
+            }
             this.$store.dispatch('products/selectContext', 'A');
         },
         editBadge: function(selectedBadge) {

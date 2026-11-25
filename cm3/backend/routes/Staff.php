@@ -3,6 +3,7 @@
 // Define app routes
 use CM3_Lib\util\PermEvent;
 use CM3_Lib\Middleware\PermCheckEventPerm;
+use CM3_Lib\Middleware\SetRouteArgs; 
 
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
@@ -95,6 +96,39 @@ return function (App $app, $container) {
             })
             ->add($staffPerm);
         },
+        '/Webhook' => SetRouteArgs::wrap(['context_code' => 'S'], function (RouteCollectorProxy $app) use ($staffPerm) {
+            $stManage = $staffPerm->withAllowedPerm(PermEvent::Staff_WebhookTemplate_Manage());
+
+            // Load provider-specific disk template for auto-fill
+            $app->get('/Template/Disk/{name}', \CM3_Lib\Action\Webhook\Template\GetProviderDiskTemplate::class)
+                ->add($stManage);
+
+            // List & Create
+            $app->get('/Template/{instance_id}', \CM3_Lib\Action\Webhook\Template\Search::class)
+                ->add($stManage);
+            $app->post('/Template/{instance_id}', \CM3_Lib\Action\Webhook\Template\Create::class)
+                ->add($stManage);
+
+            // Single template CRUD
+            $app->get('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Read::class)
+                ->add($stManage);
+            $app->put('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Update::class)
+                ->add($stManage);
+            $app->delete('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Delete::class)
+                ->add($stManage);
+            $app->patch('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Render::class)
+                ->add($stManage);
+
+            // Logs
+            $app->get('/Log/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Log\Search::class)
+                ->add($stManage);
+            $app->get('/Log/{instance_id}/{name}/{id}', \CM3_Lib\Action\Webhook\Log\Read::class)
+                ->add($stManage);
+            $app->post('/Log/{instance_id}/{name}/{id}/Resend', \CM3_Lib\Action\Webhook\Log\Resend::class)
+                ->add($stManage);
+            $app->get('/Log/{instance_id}/{name}/{id}/Har', \CM3_Lib\Action\Webhook\Log\ExportHar::class)
+                ->add($stManage);
+        }),
     );
 
     $app->group(

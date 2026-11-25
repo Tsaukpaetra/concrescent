@@ -1,0 +1,29 @@
+{
+  "key": "Generic",
+  "description": "Generic Webhooks",
+  "endpoint": "https://webhook.site/{token}",
+  "method": "POST",
+  "payload_documentation": "https://zapier.com/blog/what-are-webhooks/",
+  "payload_webtool": "https://webhook.site/",
+  "headers": {
+    ":sign": {
+      "HashAlgorithm": "HMAC-SHA256",
+      "Secret": "whsec_C2FVsBQIhrscChlQIMV+b5sSYspob7oD",
+      "SecretDecodeAs": "base64",
+      "Components": [
+        "id",
+        "timestamp",
+        "body"
+      ],
+      "ComponentSeparator": ".",
+      "TimestampFormat": "unix",
+      "TimestampHeaderName": "webhook-timestamp",
+      "IDFormat": "uuid",
+      "IDHeaderName": "webhook-id",
+      "Encoding": "base64",
+      "HeaderName": "webhook-signature",
+      "HeaderPrefix": "v1,"
+    }
+  },
+  "default_payload_template": "{\n  \"name\": \"[[display_name]]\",\n  \"Badge\": \"[[badge_type_name]]\",\n  \"BadgeId\": \"[[badge_id_display]]\"\n}"
+}

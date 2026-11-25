@@ -126,7 +126,7 @@
                 </v-card>
             </v-dialog>
         </v-tab-item>
-        <v-tab-item value="Notifications">
+        <v-tab-item value="Mail">
 
         <simpleList apiPath="Mail/Template/S"
                     :isEditingItem="eEdit"
@@ -245,6 +245,9 @@
 
 
     </v-tab-item>
+        <v-tab-item value="Webhooks">
+        <webhook-template-list :contextCode="'S'" />
+    </v-tab-item>
 
         <v-dialog v-model="loading" width="200" height="200" close-delay="1200" content-class="elevation-0" persistent>
             <v-card-text class="text-center overflow-hidden">
@@ -282,6 +285,7 @@ import editDepartment from '@/components/editDepartment.vue';
 import cellToggle from '@/components/datagridcell/toggleValue.vue';
 import cellAssignedPositions from '@/components/datagridcell/cellAssignedPositions.vue';
 import EmailTemplateEditor from '../../components/EmailTemplateEditor.vue';
+import webhookTemplateList from '@/components/webhook/WebhookTemplateList.vue';
 
 export default {
     components: {
@@ -295,7 +299,8 @@ export default {
         simpleList,
         cellToggle,
         cellAssignedPositions,
-        EmailTemplateEditor
+        EmailTemplateEditor,
+        webhookTemplateList
     },
     mixins: [subTabEditorByQueryIdMixin],
     props: [
@@ -338,15 +343,20 @@ export default {
             }
         },
         {
-            key: 'Notifications',
-            text: 'Notifications',
-            title: 'Notifications',
+            key: 'Mail',
+            text: 'Mail',
+            title: 'Mail',
             editor: {
                 editObject: 'eSelected',
                 editKey: 'name',
                 editFunction: 'editEmailTemplate',
                 dialogToggle: 'eEdit'
             }
+        },
+        {
+            key: 'Webhooks',
+            text: 'Webhooks',
+            title: 'Webhook Templates'
         }
 
         ],

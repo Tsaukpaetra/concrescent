@@ -166,6 +166,39 @@ return function (App $app, $container) {
             $app->get('/{id}/Purchase', \CM3_Lib\Action\Application\PromoCode\Purchases::class)
             ->add($groupPerm);
         },
+        '/Webhook' => function (RouteCollectorProxy $app) use ($groupPerm) {
+            $atManage = $groupPerm->withAllowedPerm(PermGroup::Webhook_Manage());
+
+            // Load provider-specific disk template for auto-fill
+            $app->get('/Template/Disk/{name}', \CM3_Lib\Action\Webhook\Template\GetProviderDiskTemplate::class)
+                ->add($atManage);
+
+            // List & Create
+            $app->get('/Template/{instance_id}', \CM3_Lib\Action\Webhook\Template\Search::class)
+                ->add($atManage);
+            $app->post('/Template/{instance_id}', \CM3_Lib\Action\Webhook\Template\Create::class)
+                ->add($atManage);
+
+            // Single template CRUD
+            $app->get('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Read::class)
+                ->add($atManage);
+            $app->put('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Update::class)
+                ->add($atManage);
+            $app->delete('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Delete::class)
+                ->add($atManage);
+            $app->patch('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Render::class)
+                ->add($atManage);
+
+            // Logs
+            $app->get('/Log/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Log\Search::class)
+                ->add($atManage);
+            $app->get('/Log/{instance_id}/{name}/{id}', \CM3_Lib\Action\Webhook\Log\Read::class)
+                ->add($atManage);
+            $app->post('/Log/{instance_id}/{name}/{id}/Resend', \CM3_Lib\Action\Webhook\Log\Resend::class)
+                ->add($atManage);
+            $app->get('/Log/{instance_id}/{name}/{id}/Har', \CM3_Lib\Action\Webhook\Log\ExportHar::class)
+                ->add($atManage);
+        },
     );
 
     $app->group(

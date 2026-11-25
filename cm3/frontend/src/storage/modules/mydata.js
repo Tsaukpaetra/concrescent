@@ -30,7 +30,7 @@ const state = {
 // getters
 const getters = {
     cartCount: (state)=>{
-        return state.activeCarts.length;
+        return state.activeCarts?.length || 0;
     },
     ownedBadgeCount: (state) => {
         return state.ownedbadges == undefined ? 0 : state.ownedbadges.length;

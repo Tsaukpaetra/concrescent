@@ -44,7 +44,8 @@ final class PaymentBuilder
         private badgevalidator $badgevalidator,
         private badgepromoapplicator $badgepromoapplicator,
         private FrontendUrlTranslator $FrontendUrlTranslator,
-        private Mail $Mail
+        private Mail $Mail,
+        private WebhookDelivery $webhookDelivery
     ) {
         $badgeinfo->GenerateTokenUrls = true;
     }
@@ -1164,7 +1165,7 @@ final class PaymentBuilder
                 }
             }
             try {
-                //Attempt to send mail(s)
+                //Attempt to send mail(s) and dispatch webhooks per badge
                 $anyFail = false;
                 foreach ($badgeItems as $badge) {
                     // Use notify_email if present, sending to it with original contact email as CC
@@ -1173,6 +1174,8 @@ final class PaymentBuilder
                     } else {
                         $anyFail |= !($this->Mail->SendTemplate($to, $item['context_code'], $template, $badge, null)['sent']);
                     }
+                    // Dispatch per-badge webhook so each badge gets its own data
+                    $this->webhookDelivery->deliver($item['context_code'] ?? 'A', $template, $badge);
                 }
                 return !$anyFail;
             } catch (\Exception $e) {

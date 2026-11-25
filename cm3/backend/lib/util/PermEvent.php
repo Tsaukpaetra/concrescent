@@ -30,9 +30,9 @@ class PermEvent extends Bitmask
     public const Staff_Manage         = 1048576;
     public const Filestore_Manage     = 2097152;
 
-    // public const Reserved2            = 4194304;
-    // public const Reserved3            = 8388608;
-    // public const Reserved4            = 16777216;
+    public const Webhook_Manage            = 4194304;
+    public const Attendee_WebhookTemplate_Manage            = 8388608;
+    public const Staff_WebhookTemplate_Manage            = 16777216;
     // public const Reserved5            = 33554432;
     // public const Reserved6            = 67108864;
     // public const Reserved7            = 134217728;

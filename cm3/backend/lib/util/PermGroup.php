@@ -16,6 +16,6 @@ class PermGroup extends Bitmask
     public const Badge_View              = 64;
     public const Badge_Edit              = 128;
     public const Badge_Delete            = 256;
-
+    public const Webhook_Manage          = 512;
     public const NoPermission            = 0;
 }

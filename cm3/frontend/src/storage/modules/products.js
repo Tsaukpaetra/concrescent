@@ -26,6 +26,7 @@ const state = {
     locationCategories:[],
     locationEvents:[],
     allStaffPositions:[],
+    webhookProviders:[],
     gotEventInfo: false,
     gettingEventInfo: false,
     gotBadgeContexts: false,
@@ -36,6 +37,7 @@ const state = {
     gotLocationCategories: false,
     gotLocationEvents: false,
     gotAllStaffPositions: false,
+    gotWebhookProviders: false,
 }
 
 // getters
@@ -99,6 +101,9 @@ const getters = {
     },
     allStaffPositions: (state) => {
         return state.allStaffPositions || [];
+    },
+    webhookProviders: (state) => {
+        return state.webhookProviders || [];
     },
     /**
      * Returns the appropriate API client (admin or shop) and the associated token/context
@@ -572,7 +577,7 @@ const actions = {
     }) {
         return new Promise((resolve, reject) => {
             if (state.selectedEventId == null)
-                return reject('Unable to get location events if the event ID is not known');            
+                return reject('Unable to get location events if the event ID is not known');
             //Load only if necessary
             if (!state.gotAllStaffPositions) {
                 commit('setAllStaffPositions', []);
@@ -583,11 +588,31 @@ const actions = {
                 }).catch(err =>{
                     reject(err)
                 });
-                
+
             } else {
                 resolve();
             }
         })
+    },
+    getWebhookProviders({
+        commit,
+        state,
+        getters
+    }) {
+        return new Promise((resolve, reject) => {
+            if (state.gotWebhookProviders) {
+                return resolve();
+            }
+            if (getters.getAdminMode) {
+                admin.getWebhookProviders((providers) => {
+                    commit('setWebhookProviders', providers || []);
+                    resolve();
+                }, reject);
+            } else {
+                // Webhook providers are admin-only — resolve with empty list for non-admin
+                resolve();
+            }
+        });
     },
 }
 
@@ -717,6 +742,10 @@ const mutations = {
     setAllStaffPositions(state, allStaffPositions) {
         state.allStaffPositions = allStaffPositions;
         state.gotAllStaffPositions = true;
+    },
+    setWebhookProviders(state, providers) {
+        state.webhookProviders = providers;
+        state.gotWebhookProviders = true;
     },
 }
 

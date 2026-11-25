@@ -6,7 +6,7 @@
               multi-sort
               :dense="dense"
               :items="tableResults"
-              :item-key="internalKey"
+              :item-key="resolvedItemKey"
               class="elevation-1 fill-height"
               :show-expand='showExpand'
               :show-select='showSelect'
@@ -22,15 +22,20 @@
             :show-group-by="showGroupBy"
             >
 
-    <template v-slot:top="">
-        <v-text-field v-model="searchText"
-                      label="Search"
-                      clearable
-                      append-outer-icon="mdi-refresh"
-                      @click:append-outer="doSearch"
-                      class="mx-4"></v-text-field>
+    <template v-slot:top>
+        <slot name="top" :doSearch="doSearch">
+            <v-text-field
+            v-model="searchText"
+            label="Search"
+            clearable
+            append-outer-icon="mdi-refresh"
+            @click:append-outer="doSearch"
+            class="mx-4"
+            ></v-text-field>
+        </slot>
     </template>
     <template v-slot:[`item.__actions`]="{ item }">
+        <slot name="item.__actions" :doSearch="doSearch">
         <div class="d-inline-flex">
             <v-tooltip v-for="(action, index) in actions" :key="action.name" top
                 :disabled="!action.text || ($vuetify.breakpoint.mdAndUp && !action.iconOnly)">
@@ -60,8 +65,10 @@
                 <span>{{ action.text }}</span>
             </v-tooltip>
         </div>
+        </slot>
     </template>
     <template v-slot:[`footer.prepend`]>
+  <slot name="footer.prepend" :doSearch="doSearch">
         <v-tooltip v-for="(action, index) in footerActions" :key="action.name" top
             :disabled="!action.text || ($vuetify.breakpoint.mdAndUp && !action.iconOnly)">
             <template v-slot:activator="{ on, attrs }">
@@ -104,7 +111,7 @@
                         border: '1px solid rgba(0, 0, 0, 0.12)',
                         marginLeft: '-1px',
                         borderRadius: (index === 0 ? (footerActionsRight.length == 1 ? '4px 4px 4px 4px' : '4px 0 0 4px') : index === footerActionsRight.length - 1 ? '0 4px 4px 0' : '0') + ' !important'
-                    }" @click="doEmit(action.name, item)">
+                    }" @click="doEmit(action.name, slotData)">
                     <v-icon
                         v-if="!!action.icon && (action.iconOnly || !action.text || $vuetify.breakpoint.smAndDown)"
                         :color="action.color || ''">
@@ -185,16 +192,18 @@
 
             </v-card>
         </v-dialog>
+        </slot>
     </template>
     <!--courtesy https://gist.github.com/loilo/73c55ed04917ecf5d682ec70a2a1b8e2 -->
-    <slot v-for="(_, name) in $slots"
+    <slot v-for="(_, name) in forwardedSlots"
           :name="name"
           :slot="name" />
-    <template v-for="(_, name) in $scopedSlots"
-              :slot="name"
-              slot-scope="slotData">
-        <slot :name="name"
-              v-bind="slotData" />
+    <template
+        v-for="name in forwardedScopedSlots"
+        :slot="name"
+        slot-scope="slotData"
+        >
+        <slot :name="name" v-bind="slotData" :doSearch="doSearch" />
     </template>
 </v-data-table>
 </template>
@@ -228,7 +237,7 @@ export default {
             type: Array
         },
         'internalKey': {
-            type: String,
+            type:  [String, Function],
             default () {
                 return 'id';
             }
@@ -302,6 +311,15 @@ export default {
         };
     },
     computed: {
+        resolvedItemKey() {
+            // If internalKey is a non-empty string AND exists on the first result, use it directly
+            if (typeof this.internalKey === 'string' && this.internalKey) {
+                if (!this.tableResults.length || this.tableResults[0][this.internalKey] !== undefined) {
+                    return this.internalKey;
+                }
+            }
+            return '_vTableKey';
+        },
         headers() {
             var result = [this.headerKey, {
                 text: 'Actions',
@@ -349,12 +367,41 @@ export default {
         isSorting() {
             return this.tableOptions.sortBy.length > 0;
         },
+        forwardedSlots() {
+            const overridden = ['top', 'item.__actions', 'footer.prepend'];
+            return Object.keys(this.$slots).filter(name => !overridden.includes(name));
+        },
+        forwardedScopedSlots() {
+            const overridden = ['top', 'item.__actions', 'footer.prepend'];
+            return Object.keys(this.$scopedSlots).filter(name => !overridden.includes(name));
+        },
     },
     methods: {
 
         doSearch: debounce(function() {
             this.loading = true;
             admin.genericGetList(this.apiPath, this.pageOptionsForGet, (results, total) => {
+                //Mutate the results if we're using a composite/function key:
+                results.forEach((item, index) => {
+                    if (!item || typeof item !== 'object') return;
+
+                    let keyVal;
+                    if (typeof this.internalKey === 'function') {
+                        keyVal = this.internalKey(item);
+                    } else if (typeof this.internalKey === 'string' && this.internalKey && item[this.internalKey] !== undefined) {
+                        keyVal = item[this.internalKey];
+                    } else {
+                        // Deterministic content hash so expanded state survives server-side sorting/filtering
+                        keyVal = `${JSON.stringify(item)}_${index}`;
+                    }
+
+                    Object.defineProperty(item, '_vTableKey', {
+                        value: keyVal,
+                        enumerable: false,
+                        configurable: true,
+                        writable: true
+                    });
+                });
                 this.tableResults = results;
                 this.totalResults = total;
                 this.loading = false;

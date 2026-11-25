@@ -61,7 +61,7 @@
                             </v-row>
                         </v-container>
                         <h3>Data</h3>
-                        <JsonEditorVue v-model="eSelected.dataJSON" readOnly />
+                        <JsonEditorVue :key="eSelected.id" v-model="eSelected.dataJSON" readOnly />
                     </v-card-text>
                 </v-card>
             </v-dialog>
@@ -157,6 +157,12 @@
                 </v-card>
             </v-dialog>
         </v-tab-item>
+        <v-tab-item value="Webhooks">
+            <webhook-instance-manager />
+        </v-tab-item>
+        <v-tab-item value="Webhook Logs">
+            <webhook-log-view  asEventAdmin/>
+        </v-tab-item>
 
         <v-dialog v-model="loading" width="200" height="200" close-delay="1200" content-class="elevation-0" persistent>
             <v-card-text class="text-center overflow-hidden">
@@ -192,6 +198,8 @@ import cellToggle from '@/components/datagridcell/toggleValue.vue';
 import editAppGroup from '@/components/editAppGroup.vue';
 import editEventInfo from '@/components/editEventInfo.vue';
 import editAdminOauthApp from '@/components/editAdminOauthApp.vue';
+import webhookInstanceManager from '@/components/webhook/WebhookInstanceManager.vue';
+import webhookLogView from '@/components/webhook/WebhookLogView.vue';
 
 export default {
     components: {
@@ -203,7 +211,9 @@ export default {
         editAppGroup,
         editEventInfo,
         editAdminOauthApp,
-        cellToggle
+        cellToggle,
+        webhookInstanceManager,
+        webhookLogView
     },
     mixins: [subTabEditorByQueryIdMixin],
     props: [
@@ -255,7 +265,15 @@ export default {
                     editFunction: 'editOauth',
                     dialogToggle: 'oEdit'
                 }
-            },
+            },{
+                key: 'Webhooks',
+                text: 'Webhooks',
+                title: 'Webhook Instances'
+            },{
+                key: 'Webhook Logs',
+                text: 'Webhook Logs',
+                title: 'Webhook Logs'
+            }
         ],
         listRemoveHeaders: [
             'time_checked_in'
@@ -607,14 +625,14 @@ export default {
                 this.loading = false;
             })
         },
-        oSetActive: function(id,active) {
+        oSetActive: function (id, active) {
             this.oEdit = true;
             var url = 'AdminOAuthApp/' + id;
-            console.log("Saving AdminOAuthApp active state", id,active)
-            admin.genericPost(url, {active}, () => {
+            console.log("Saving AdminOAuthApp active state", id, active)
+            admin.genericPost(url, { active }, () => {
                 this.oEdit = false;
             }, () => {
-                
+
             })
         },
     },

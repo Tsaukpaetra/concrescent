@@ -180,4 +180,92 @@ export default {
             options: options || {},
         }).then(res => res.data);
     },
+
+    // --- WEBHOOK METHODS ---
+
+    // Webhook Instance CRUD
+    getWebhookInstances(params, cb, errorCb) {
+        this.genericGetList('Webhook/Instance', params, cb, errorCb);
+    },
+    getWebhookInstance(id, cb, errorCb) {
+        this.genericGet('Webhook/Instance/' + id, null, cb, errorCb);
+    },
+    saveWebhookInstance(data, isNew, cb, errorCb) {
+        const url = isNew ? 'Webhook/Instance' : 'Webhook/Instance/' + data.id;
+        const method = isNew ? 'genericPost' : 'genericPut';
+        this[method](url, data, cb, errorCb);
+    },
+    deleteWebhookInstance(id, cb, errorCb) {
+        this.genericDelete('Webhook/Instance/' + id, cb, errorCb);
+    },
+
+    // Webhook Templates — instance_id first, context_code in path
+    // List: GET /Template/*/{context_code}
+    // Create: POST /Template/{instance_id}/{context_code}
+    // Single: GET/PUT/DELETE /Template/{instance_id}/{context_code}/{name}
+    getWebhookTemplates(context, params, asEventAdmin, cb, errorCb) {
+        const url = asEventAdmin ?'Webhook/Template/*/' + context :
+        `${this.contextToPrefix(context)}/Webhook/Template/*`;
+        this.genericGetList(url, params, asEventAdmin, cb, errorCb);
+    },
+    getWebhookTemplate(context, instanceId, name, asEventAdmin, cb, errorCb) {
+        const url = asEventAdmin ?'Webhook/Template/' + instanceId + '/' + context + '/' + name:
+        `${this.contextToPrefix(context)}/Webhook/Template/${instanceId}/${name}`;
+        this.genericGet(url, null, cb, errorCb);
+    },
+    saveWebhookTemplate(context, data, isNew, asEventAdmin, cb, errorCb) {
+        let url = asEventAdmin ?'Webhook/Template/' + data.instance_id + '/' + context :
+        `${this.contextToPrefix(context)}/Webhook/Template/${data.instance_id}`;
+        url += isNew
+            ? ''
+            : '/' + data.name;
+        const method = isNew ? 'genericPost' : 'genericPut';
+        this[method](url, data, cb, errorCb);
+    },
+    deleteWebhookTemplate(context, data, asEventAdmin, cb, errorCb) {
+        const url = asEventAdmin ?'Webhook/Template/' + data.instance_id + '/' + context + '/' + data.name:
+        `${this.contextToPrefix(context)}/Webhook/Template/${data.instance_id}/${data.name}`;
+        this.genericDelete(url, cb, errorCb);
+    },
+    renderWebhookTemplate(context, instanceId, name, payload, asEventAdmin, cb, errorCb) {
+        const url = asEventAdmin ?'Webhook/Template/' + instanceId + '/' + context + '/' + data.name:
+        `${this.contextToPrefix(context)}/Webhook/Template/${instanceId}/${data.name}`;
+        this.genericPatch(url, payload || {}, cb, errorCb);
+    },
+
+    // Webhook Logs
+    getWebhookLogs(params, asEventAdmin, cb, errorCb) {
+        const url = asEventAdmin ?'Webhook/Log':
+        `${this.contextToPrefix(params.context_code)}/Webhook/Log/${params.instance_id}/${params.name}`;
+        this.genericGetList(url, params, cb, errorCb);
+    },
+    getWebhookLogEntry(entry, asEventAdmin, cb, errorCb) {
+        const url = asEventAdmin ?'Webhook/Log/' + entry.id:
+        `${this.contextToPrefix(entry.context_code)}/Webhook/Log/${entry.instance_id}/${entry.template_name}/${entry.id}`;
+        this.genericGet(url, null, cb, errorCb);
+    },
+    resendWebhookLog(id, asEventAdmin, cb, errorCb) {
+        const url = asEventAdmin ?'Webhook/Log/' + entry.id + '/Resend':
+        `${this.contextToPrefix(entry.context_code)}/Webhook/Log/${entry.instance_id}/${entry.template_name}/${entry.id}/Resend`;
+        this.genericPost(url, null, cb, errorCb);
+    },
+    downloadWebhookHar(entry, asEventAdmin, cb, errorCb) {
+        const url = asEventAdmin ?'Webhook/Log/' + entry.id + '/Resend':
+        `${this.contextToPrefix(entry.context_code)}/Webhook/Log/${entry.instance_id}/${entry.template_name}/${entry.id}/Har`;
+        axios.get(url, { responseType: 'blob' })
+            .then(res => {
+                if (typeof cb === 'function') cb(res);
+            })
+            .catch(err => { if (typeof errorCb === 'function') errorCb(err.response?.data || err); });
+    },
+
+    // Provider list
+    getWebhookProviders(cb, errorCb) {
+        this.genericGetList('Webhook/Provider', null, cb, errorCb);
+    },
+
+    // Load a provider-specific disk template for auto-fill
+    getProviderDiskTemplate(providerKey, context, name, cb, errorCb) {
+        this.genericGet('Webhook/Template/Disk/' + context + '/' + name + '?provider_key=' + providerKey, null, cb, errorCb);
+    },
 };

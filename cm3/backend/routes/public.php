@@ -65,6 +65,9 @@ return function (App $app) {
             $app->get('/getoauth/{client_id}', \CM3_Lib\Action\Public\getOauthClient::class);
             //Redeem an oauth code for a oauth client
             $app->post('/redeemoauth', \CM3_Lib\Action\Public\redeemOauth::class);
+
+            // Queue workers — open to cron but protected via token hash
+            $app->get('/Queue/Webhook', \CM3_Lib\Action\Public\Queue\ProcessWebhooks::class);
         }
     );
 };

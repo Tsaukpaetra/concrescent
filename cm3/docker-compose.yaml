@@ -27,9 +27,11 @@ services:
       context: .
       target: backend
     container_name: cm3_php_fpm
+    user: www-data
     restart: always
     depends_on:
-      - mariadb
+      mariadb:
+        condition: service_healthy
     env_file:
       - path: .env
         required: false
@@ -42,6 +44,12 @@ services:
       - DATABASE_PASSWORD=cm3_pass
       # If SSL is not enabled, this is critical as the API will refuse connections
       - ENVIRONMENT_IGNORE_INSECURE=True
+    healthcheck:
+      test: ["CMD", "php", "/var/www/html/bin/healthcheck.php"]
+      interval: 30s
+      timeout: 28s
+      retries: 3
+      start_period: 15s
 
   # 3. MariaDB Database Container
   mariadb:
@@ -55,6 +63,12 @@ services:
       MYSQL_PASSWORD: cm3_pass
     volumes:
       - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
   # The Certbot service is assigned to the 'ssl' profile.
   # It will ONLY run if you run `docker compose --profile ssl up`
   certbot:

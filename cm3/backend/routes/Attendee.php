@@ -3,6 +3,7 @@
 // Define app routes
 use CM3_Lib\util\PermEvent;
 use CM3_Lib\Middleware\PermCheckEventPerm;
+use CM3_Lib\Middleware\SetRouteArgs; 
 
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
@@ -127,6 +128,40 @@ return function (App $app, $container) {
             $app->get('/{id}/Purchase', \CM3_Lib\Action\Attendee\PromoCode\Purchases::class)
             ->add($attendeePerm);
         },
+        '/Webhook' => SetRouteArgs::wrap(['context_code' => 'A'], function (RouteCollectorProxy $app) use ($attendeePerm) {
+            $atManage = $attendeePerm->withAllowedPerm(PermEvent::Attendee_WebhookTemplate_Manage());
+
+            // Load provider-specific disk template for auto-fill
+            $app->get('/Template/Disk/{name}', \CM3_Lib\Action\Webhook\Template\GetProviderDiskTemplate::class)
+                ->add($atManage);
+
+            // List & Create
+            $app->get('/Template/{instance_id}', \CM3_Lib\Action\Webhook\Template\Search::class)
+                ->add($atManage);
+            $app->post('/Template/{instance_id}', \CM3_Lib\Action\Webhook\Template\Create::class)
+                ->add($atManage);
+
+            // Single template CRUD
+            $app->get('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Read::class)
+                ->add($atManage);
+            $app->put('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Update::class)
+                ->add($atManage);
+            $app->delete('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Delete::class)
+                ->add($atManage);
+            $app->patch('/Template/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Template\Render::class)
+                ->add($atManage);
+
+            // Logs
+            $app->get('/Log/{instance_id}/{name}', \CM3_Lib\Action\Webhook\Log\Search::class)
+                ->add($atManage);
+            $app->get('/Log/{instance_id}/{name}/{id}', \CM3_Lib\Action\Webhook\Log\Read::class)
+                ->add($atManage);
+            $app->post('/Log/{instance_id}/{name}/{id}/Resend', \CM3_Lib\Action\Webhook\Log\Resend::class)
+                ->add($atManage);
+            $app->get('/Log/{instance_id}/{name}/{id}/Har', \CM3_Lib\Action\Webhook\Log\ExportHar::class)
+                ->add($atManage);
+        }),
+
     );
 
     $app->group(
