@@ -13,6 +13,16 @@ use Psr\Log\LoggerInterface;
 class AccessLogMiddleware implements MiddlewareInterface
 {
 
+    /** @var array<string, int> Maximum byte length per log-context field before truncation */
+    private const FIELD_LENGTH_LIMITS = [
+        'contact_id' => 4096,
+        'event_id'   => 4096,
+        'status_code' => 256,
+        'path'       => 2048,
+        'data'       => 8192,
+        'duration'   => 256,
+    ];
+
     public function __construct(private LoggerInterface $logger,
         private CurrentUserInfo $CurrentUserInfo, private string $basePath)
     {
@@ -73,10 +83,14 @@ class AccessLogMiddleware implements MiddlewareInterface
             $context['status_code'] = $response->getStatusCode();
             $context['path'] = $path;
             $context['data'] = $data;
-            
+
             $duration = round((microtime(true) - $startTime) * 1000, 2);
             $context['duration'] = $duration;
 
+            // Truncate fields that could exceed logger capacity
+            $this->truncateLogContext($context);
+
+            // Extract response error message if present
             $responseMessage = null;
             $contentType = $response->getHeaderLine('Content-Type');
             
@@ -115,17 +129,83 @@ class AccessLogMiddleware implements MiddlewareInterface
             $action = self::ACTION_MAP[$method] ?? 'Request';
             $statusDescription = self::STATUS_MESSAGES[500];
             $logMessage = "{$action} {$statusDescription}";
-            
-            $this->logger->error("!{$logMessage} - " . $e->getMessage(), [
-                'method' => $method,
-                'uri' => $path,
-                'duration' => $duration
-            ]);
+
+            // Wrap in try-catch so a DB logger failure cannot propagate and
+            // bypass Slim's error handler entirely.  On failure, write a crash
+            // report so the actual cause is visible.
+            try {
+                $this->logger->error("!{$logMessage} - " . $e->getMessage(), [
+                    'method' => $method,
+                    'uri' => $path,
+                    'duration' => $duration
+                ]);
+            } catch (\Throwable $loggerFailure) { // @phpstan-ignore-line
+                // Logger itself is broken (e.g. DB handler failed).  Write a
+                // crash report so the actual cause is visible, then let the
+                // original exception reach Slim's ErrorMiddleware.
+                \CM3_Lib\util\CrashLogger::log(
+                    'DB logger failed during error path',
+                    "DB logger threw: {$loggerFailure->getMessage()}",
+                    [
+                        'original_exception' => [
+                            'message' => $e->getMessage(),
+                            'code'    => $e->getCode(),
+                            'file'    => $e->getFile(),
+                            'line'    => $e->getLine(),
+                        ],
+                        'request' => [
+                            'method'  => $method,
+                            'uri'     => $path,
+                            'duration' => $duration,
+                        ],
+                        'logger_error' => [
+                            'message' => $loggerFailure->getMessage(),
+                            'file'    => $loggerFailure->getFile(),
+                            'line'    => $loggerFailure->getLine(),
+                        ],
+                    ],
+                    $loggerFailure->getFile(),
+                    $loggerFailure->getLine()
+                );
+            }
 
             // Re-throw so Slim's ErrorMiddleware can handle it downstream
             throw $e;
         }
     }
+
+    /**
+     * Truncate string fields in the log context whose serialized size
+     * exceeds the per-field limit, appending '…' so the logger never
+     * chokes on oversized payload data.
+     */
+    private function truncateLogContext(array &$context): void
+    {
+        foreach (self::FIELD_LENGTH_LIMITS as $field => $maxBytes) {
+            if (!array_key_exists($field, $context)) {
+                continue;
+            }
+            // Only compound fields (arrays, objects) or long strings need
+            // truncation; scalar ints/bools cannot overflow their caps.
+            if (is_string($context[$field])) {
+                if (mb_strlen($context[$field], '8BIT') > $maxBytes) {
+                    $context[$field] = mb_substr($context[$field], 0, $maxBytes, '8BIT') . '…';
+                }
+            } elseif (is_array($context[$field]) || is_object($context[$field])) {
+                $json = json_encode($context[$field], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                if ($json === false) {
+                    $context[$field] = '[[JSON_ENCODE_FAILED]]';
+                    continue;
+                }
+                if (mb_strlen($json, '8BIT') > $maxBytes) {
+                    $truncated = mb_substr($json, 0, $maxBytes, '8BIT') . '…';
+                    $decoded = json_decode($truncated, true);
+                    $context[$field] = $decoded ?? $truncated;
+                }
+            }
+        }
+    }
+
     /**
      * Recursively redacts specified keys from an array or object.
      *

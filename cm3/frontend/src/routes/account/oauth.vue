@@ -205,7 +205,9 @@ export default {
                 .map((s) => { return { id: s, description: scopeMap[s.trim()] || s }; })
         },
         pkce_data() {
-            return (this.$route.query?.code_challenge + ':' + this.$route.query?.code_challenge_method) || '';
+            const challenge = this.$route.query?.code_challenge || '';
+            const method = this.$route.query?.code_challenge_method || '';
+            return (challenge || method) ? `${challenge}:${method}` : '';
         },
         expires_in_human() {
             let totalSeconds = this.expires_in;
@@ -364,7 +366,7 @@ export default {
                 console.log('badurl', incomingUriString)
                 return false; // Incoming URL is structurally unparsable
             }
-            console.log('no match', incomingUrl)
+            console.log('no match', incomingUriString)
             return false; // No matches found
         },
         handleOAuthGrant() {

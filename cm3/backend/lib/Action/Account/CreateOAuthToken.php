@@ -83,12 +83,12 @@ final class CreateOAuthToken
         }
 
         // 4. PKCE Data Structuring Verification (If present)
-        if (!empty($pkceData)) {
-            if (strpos($pkceData, ':') === false) {
+        if (!empty($pkce_data)) {
+            if (strpos($pkce_data, ':') === false) {
                 return $this->responseWithError($response, 'invalid_request', 'Malformed PKCE data structure.');
             }
 
-            list($method, $challenge) = explode(':', $pkceData, 2);
+            list($method, $challenge) = explode(':', $pkce_data, 2);
             if ($method !== 'S256' && $method !== 'plain') {
                 return $this->responseWithError($response, 'invalid_request', 'Unsupported PKCE transformation method.');
             }

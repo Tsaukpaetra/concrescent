@@ -244,7 +244,7 @@ export default {
         `${this.contextToPrefix(entry.context_code)}/Webhook/Log/${entry.instance_id}/${entry.template_name}/${entry.id}`;
         this.genericGet(url, null, cb, errorCb);
     },
-    resendWebhookLog(id, asEventAdmin, cb, errorCb) {
+    resendWebhookLog(entry, asEventAdmin, cb, errorCb) {
         const url = asEventAdmin ?'Webhook/Log/' + entry.id + '/Resend':
         `${this.contextToPrefix(entry.context_code)}/Webhook/Log/${entry.instance_id}/${entry.template_name}/${entry.id}/Resend`;
         this.genericPost(url, null, cb, errorCb);
