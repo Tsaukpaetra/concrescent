@@ -207,7 +207,7 @@ export default {
         pkce_data() {
             const challenge = this.$route.query?.code_challenge || '';
             const method = this.$route.query?.code_challenge_method || '';
-            return (challenge || method) ? `${challenge}:${method}` : '';
+            return (challenge || method) ? `${method}:${challenge}` : '';
         },
         expires_in_human() {
             let totalSeconds = this.expires_in;
